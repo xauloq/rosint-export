@@ -7,7 +7,9 @@ szerveroldali proxyn keresztül.
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
 - Nincs adatbázis, nincs felhasználói fiók, nincs szerveroldali tárolás, nem kell API-kulcs
-- A böngésző csak a saját `/api/fetch` végpontot hívja → nincs CORS-hiba
+- Két lekérési mód: **közvetlenül a böngészőből** (alapértelmezett; mindkét API engedélyezi a CORS-t)
+  vagy **szerveroldali proxyn** (`/api/fetch`) keresztül — ugyanazzal a gyűjtőkóddal, automatikus tartalékkal
+- Élő példány: <https://rosint-export.vercel.app>
 
 > **Csak nyilvános, archivált Reddit-adatok; használd etikusan és a Reddit/API feltételeknek megfelelően.**
 > Ne használd zaklatásra, doxxolásra vagy megbélyegzésre.
@@ -225,8 +227,13 @@ mindkét értéket megemelheted (a `TIME_BUDGET_MS` maradjon a `maxDuration` ala
 
 ## Fő döntések
 
-- **Szerveroldali proxy, kliensoldali CSV.** A külső API-kat csak a `/api/fetch` route hívja (CORS); a CSV a
-  böngészőben készül, így a szerver semmit nem tárol.
+- **Közvetlen mód az alapértelmezett, a proxy a tartalék (v1.2.0).** Az eredeti terv szerint csak a
+  `/api/fetch` proxy hívta volna a külső API-kat, CORS miatt. Az éles teszt (2026-12) két dolgot mutatott:
+  (1) mindkét API engedélyezi a böngészőből érkező CORS-kérést, (2) a PullPush a Vercel (felhőszolgáltatói)
+  IP-címeiről érkező kéréseket HTTP 403-mal tiltja. Ezért a gyűjtés alapból a böngészőben fut — ugyanaz a
+  `lib/collector.ts` kód, a felhasználó IP-címéről, időkorlát nélkül. Ha a legelső kérés hálózati hibát ad
+  (pl. egy API visszavonná a CORS-engedélyt), a kliens azonnal a szerveres módra vált. A mód az űrlapon kézzel
+  is választható. A CSV mindkét módban a böngészőben készül; a szerver semmit nem tárol.
 - **NDJSON stream.** Élő progress, menet közben bővülő előnézet, és az Abort a szerveroldali külső
   kéréseket is leállítja (a `request.signal` továbbítva van).
 - **Időkeret + folytatási kurzor.** A hosszú gyűjtés több rövid hívásra bomlik; a kurzor csak lapozási
@@ -269,9 +276,10 @@ Vercelnél a repó importálása után minden `main`-re pusholt commit automatik
 
 ## Ismert korlátok
 
-- **Élőben nem teszteltem.** A fejlesztői környezetemből nem érhetők el a külső API-k, ezért a teljes
-  folyamatot (stream, fallback, lapozás, CSV, Abort, mobil nézet) helyi mock API-val ellenőriztem, a
-  paramétereket pedig a hivatalos dokumentációból. Első futtatáskor érdemes egy ismert felhasználóval kipróbálni.
+- **A PullPush a felhőszerverekről tiltja a kéréseket** (Vercelről HTTP 403). Szerveres módban ezért
+  Vercelen gyakorlatilag csak az Arctic Shift működik; közvetlen módban mindkettő.
+- **Arctic Shift rate limit 422-vel:** gyors egymásutáni kéréseknél `HTTP 422 "Timeout. Maybe slow down a bit"`
+  választ ad; az app ezt rate limitként kezeli (várakozás + újrapróbálás).
 - **Az archívumok nem teljesek.** Lehetnek hiányzó időszakok, késve bekerülő új tartalom, és eltérő
   score-értékek (az archiválás pillanatában rögzített érték). A törölt tartalom `[deleted]`/`[removed]`.
 - **Rate limit.** Az Arctic Shift dinamikus limitet alkalmaz; 429-nél a `X-RateLimit-Reset`/`Retry-After`

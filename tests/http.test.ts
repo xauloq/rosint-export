@@ -38,6 +38,29 @@ describe('fetchJsonWithRetry', () => {
     expect(s.count()).toBe(1);
   });
 
+  it('Arctic Shift 422 "Timeout. Maybe slow down a bit" → rate limitként újrapróbálja (élesben megfigyelt)', async () => {
+    const infos: { rateLimited: boolean }[] = [];
+    const s = seq([
+      () => new Response('{"error":"Timeout. Maybe slow down a bit"}', { status: 422 }),
+      () => new Response('{"data":[]}', { status: 200 }),
+    ]);
+    await expect(
+      fetchJsonWithRetry('https://x/api', { config: cfg, fetchImpl: s.fetchImpl, sleepImpl: async () => {}, onRetry: (i) => void infos.push(i) }),
+    ).resolves.toEqual({ data: [] });
+    expect(s.count()).toBe(2);
+    expect(infos[0].rateLimited).toBe(true);
+  });
+
+  it('üres userAgentnél nem küld User-Agent fejlécet (böngészős mód)', async () => {
+    let sent: HeadersInit | undefined;
+    const fetchImpl = (async (_u: string, init?: RequestInit) => {
+      sent = init?.headers;
+      return new Response('{"data":[]}', { status: 200 });
+    }) as typeof fetch;
+    await fetchJsonWithRetry('https://x/api', { config: { ...cfg, userAgent: '' }, fetchImpl });
+    expect(sent).toEqual({ Accept: 'application/json' });
+  });
+
   it('200 + "Query timed out" → újrapróbálható hiba', async () => {
     const s = seq([
       () => new Response('{"error":"Query timed out"}', { status: 200 }),

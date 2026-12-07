@@ -60,6 +60,9 @@ export function parseRetryAfterMs(headers: Headers, now = Date.now()): number | 
   return undefined;
 }
 
+const TRANSIENT_MSG = /timed?\s*out|timeout|try again|busy|overload|slow down|rate.?limit|too many/i;
+const RATE_LIMIT_MSG = /slow down|rate.?limit|too many/i;
+
 /** Az API-k hibaüzenete jellemzően { "error": "..." } formában jön (néha 200-as státusszal). */
 function extractApiErrorMessage(json: unknown): string | undefined {
   if (!json || typeof json !== 'object') return undefined;
@@ -100,8 +103,12 @@ async function fetchOnce(url: string, cfg: HttpConfig, opts: FetchJsonOptions): 
 
   let res: Response;
   try {
+    // Böngészőből nem küldünk User-Agentet (a böngésző a sajátját használja, és egy
+    // egyedi fejléc fölösleges CORS-preflightot okozhatna) — ilyenkor userAgent üres.
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (cfg.userAgent) headers['User-Agent'] = cfg.userAgent;
     res = await doFetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': cfg.userAgent },
+      headers,
       signal,
       cache: 'no-store',
     });
@@ -135,13 +142,22 @@ async function fetchOnce(url: string, cfg: HttpConfig, opts: FetchJsonOptions): 
   }
 
   const apiMsg = extractApiErrorMessage(json);
+  // Átmeneti hibák szöveges jelzése. Az Arctic Shift pl. a túl gyakori kérést
+  // HTTP 422 + "Timeout. Maybe slow down a bit" üzenettel jelzi (élesben megfigyelve),
+  // ezért a 4xx-es válaszoknál is az üzenet alapján döntünk az újrapróbálásról.
+  const transient = !!apiMsg && TRANSIENT_MSG.test(apiMsg);
+  const rateLimited = !!apiMsg && RATE_LIMIT_MSG.test(apiMsg);
   if (!res.ok) {
-    throw new ApiError(apiMsg ? `HTTP ${res.status}: ${apiMsg}` : `HTTP ${res.status}`, res.status, false);
+    throw new ApiError(
+      apiMsg ? `HTTP ${res.status}: ${apiMsg}` : `HTTP ${res.status}`,
+      res.status,
+      transient,
+      rateLimited,
+      parseRetryAfterMs(res.headers),
+    );
   }
   if (apiMsg) {
-    // Az Arctic Shift pl. "Query timed out" üzenetet ad; ezt érdemes újrapróbálni.
-    const retryable = /timed?\s*out|timeout|try again|busy|overload/i.test(apiMsg);
-    throw new ApiError(`API hiba: ${apiMsg}`, res.status, retryable);
+    throw new ApiError(`API hiba: ${apiMsg}`, res.status, transient, rateLimited, parseRetryAfterMs(res.headers));
   }
   return json;
 }

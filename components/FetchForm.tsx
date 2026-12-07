@@ -21,6 +21,7 @@ const DEFAULTS: FormValues = {
   subreddit: '',
   keyword: '',
   order: 'newest',
+  mode: 'direct',
 };
 
 /** Kliensoldali validálás (a szerver ugyanezt újra ellenőrzi). */
@@ -199,10 +200,27 @@ export function FetchForm({ running, onSubmit, onAbort }: Props) {
               <option value="oldest">Legrégebbiektől előre</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="mode" className="label">
+              Lekérés módja
+            </label>
+            <select
+              id="mode"
+              className="input"
+              value={values.mode}
+              disabled={running}
+              onChange={(e) => set('mode', e.target.value === 'server' ? 'server' : 'direct')}
+            >
+              <option value="direct">Közvetlenül a böngészőből (ajánlott)</option>
+              <option value="server">Szerveren keresztül (proxy)</option>
+            </select>
+          </div>
         </div>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
           A maximum a posztokra és a kommentekre külön-külön vonatkozik. A táblázat és a CSV mindig időrendben
-          (legrégebbi elöl) mutatja az eredményt.
+          (legrégebbi elöl) mutatja az eredményt. Közvetlen módban a kérések a saját gépedről mennek az
+          archívumokhoz (a PullPush a felhőszerverekről érkező kéréseket tiltja); ha ez nem működik, az app
+          automatikusan a szerveres módra vált.
         </p>
       </details>
 

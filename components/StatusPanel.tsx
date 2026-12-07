@@ -49,6 +49,7 @@ export function StatusPanel({ state }: { state: FetchState }) {
             <p className="mt-1 text-xs opacity-80">
               {posts} poszt, {comments} komment
               {sourcesUsed.length > 0 && <> · forrás: {sourcesUsed.map((s) => SOURCE_LABEL[s]).join(', ')}</>}
+              {state.modeUsed && <> · mód: {state.modeUsed === 'direct' ? 'közvetlen (böngésző)' : 'szerveres (proxy)'}</>}
             </p>
           )}
         </div>

@@ -112,7 +112,8 @@ const DEFAULT_PULLPUSH: SourceConfig = {
 // ---------------------------------------------------------------------------
 
 function readEnv(name: string): string | undefined {
-  const v = process.env[name];
+  // A böngészőben (közvetlen mód) nincs process.env → alapértékek
+  const v = typeof process !== 'undefined' && process.env ? process.env[name] : undefined;
   return v !== undefined && v.trim() !== '' ? v.trim() : undefined;
 }
 
@@ -168,6 +169,15 @@ function readSourceOrder(): SourceApi[] {
   // Duplikátumok kiszűrése; ha semmi érvényes nem maradt, alapértelmezés.
   const unique = [...new Set(order)];
   return unique.length > 0 ? unique : valid;
+}
+
+/**
+ * Konfiguráció a közvetlen (böngészőből futó) módhoz: ugyanazok a végpontok és időzítések,
+ * de nincs User-Agent fejléc és nincs időkeret (a böngészőben nincs függvény-időkorlát).
+ * A böngészőben az env-változók nem érhetők el, ezért itt mindig az alapértékek élnek.
+ */
+export function getBrowserConfig(): AppConfig {
+  return { ...getConfig(), userAgent: '', timeBudgetMs: 6 * 60 * 60 * 1000 };
 }
 
 /** A konfigurációt minden híváskor újraolvassuk (olcsó), így a tesztek env-et állíthatnak. */
