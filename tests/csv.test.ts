@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsvFilename, CSV_COLUMNS, escapeCsvField, toCsv } from '@/lib/csv';
+import { buildCsvFilename, CSV_COLUMNS, EXCEL_MAX_CELL_CHARS, escapeCsvField, toCsv } from '@/lib/csv';
 import type { RedditRecord } from '@/lib/types';
 
 const rec: RedditRecord = {
@@ -72,6 +72,26 @@ describe('csv', () => {
     expect(rows[1][CSV_COLUMNS.indexOf('body')]).toBe(rec.body);
     expect(rows[1][CSV_COLUMNS.indexOf('author')]).toBe('tesztelő_user');
     expect(rows[1]).toHaveLength(CSV_COLUMNS.length);
+  });
+
+  it('Excel-barát mód: minden elem pontosan egy fizikai sor, sortörés nélkül', () => {
+    const multi = { ...rec, body: 'első bekezdés\n\nmásodik,\r\n  harmadik\rnegyedik\tvég' };
+    const csv = toCsv([multi, rec], { excelFriendly: true }).slice(1);
+    const lines = csv.split('\r\n').filter(Boolean);
+    expect(lines).toHaveLength(3); // fejléc + 2 elem
+    expect(csv.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+    expect(lines[1]).toContain('"első bekezdés második, harmadik negyedik vég"');
+  });
+
+  it('Excel-barát mód: a túl hosszú cellát csonkolja, jelöléssel', () => {
+    const long = { ...rec, body: 'a'.repeat(40_000) };
+    const field = escapeCsvField(long.body, ',', false, true);
+    expect(field.length).toBe(EXCEL_MAX_CELL_CHARS);
+    expect(field.endsWith('…[csonkolva]')).toBe(true);
+  });
+
+  it('Excel-barát mód nélkül a sortörés megmarad (idézőjelek között)', () => {
+    expect(toCsv([rec])).toContain('vesszővel,\nés sortöréssel"');
   });
 
   it('fájlnév: rosint_{username}_{YYYYMMDD_HHmm}.csv', () => {

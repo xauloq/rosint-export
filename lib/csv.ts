@@ -31,12 +31,30 @@ export interface CsvOptions {
   protectFormulas?: boolean;
   /** UTF-8 BOM a fájl elején (alapértelmezés: igen) */
   bom?: boolean;
+  /**
+   * Excel-barát szöveg: a sortörések szóközzé alakulnak (így minden elem egyetlen, normál
+   * magasságú sor lesz Excelben), és a cellák az Excel 32 767 karakteres korlátja alatt maradnak.
+   * Kikapcsolva a szöveg változatlan (a sortörések szabályosan, idézőjelek között maradnak).
+   */
+  excelFriendly?: boolean;
 }
 
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** Excel cellakorlát: 32 767 karakter; kis tartalékkal vágunk. */
+export const EXCEL_MAX_CELL_CHARS = 32_000;
+const TRUNCATED_MARK = ' …[csonkolva]';
 
-export function escapeCsvField(value: unknown, delimiter: CsvDelimiter = ',', protectFormulas = false): string {
+/** Sortörések (és a körülöttük lévő szóközök) → egyetlen szóköz; tabulátor → szóköz. */
+export function flattenText(s: string): string {
+  return s.replace(/[ \t]*(?:\r\n|\r|\n)+[ \t]*/g, ' ').replace(/\t/g, ' ');
+}
+
+export function escapeCsvField(value: unknown, delimiter: CsvDelimiter = ',', protectFormulas = false, excelFriendly = false): string {
   let s = value === null || value === undefined ? '' : String(value);
+  if (excelFriendly && typeof value === 'string') {
+    s = flattenText(s);
+    if (s.length > EXCEL_MAX_CELL_CHARS) s = s.slice(0, EXCEL_MAX_CELL_CHARS - TRUNCATED_MARK.length) + TRUNCATED_MARK;
+  }
   if (protectFormulas && typeof value === 'string' && FORMULA_START.test(s)) s = `'${s}`;
   const needsQuoting = s.includes('"') || s.includes(delimiter) || s.includes('\n') || s.includes('\r');
   return needsQuoting ? `"${s.replace(/"/g, '""')}"` : s;
@@ -45,9 +63,10 @@ export function escapeCsvField(value: unknown, delimiter: CsvDelimiter = ',', pr
 export function toCsv(records: RedditRecord[], opts: CsvOptions = {}): string {
   const delimiter = opts.delimiter ?? ',';
   const protect = opts.protectFormulas ?? false;
+  const excel = opts.excelFriendly ?? false;
   const lines = [CSV_COLUMNS.join(delimiter)];
   for (const r of records) {
-    lines.push(CSV_COLUMNS.map((col) => escapeCsvField(r[col], delimiter, protect)).join(delimiter));
+    lines.push(CSV_COLUMNS.map((col) => escapeCsvField(r[col], delimiter, protect, excel)).join(delimiter));
   }
   return (opts.bom === false ? '' : '﻿') + lines.join('\r\n') + '\r\n';
 }

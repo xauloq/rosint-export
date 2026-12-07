@@ -50,6 +50,12 @@ npm run build && npm start   # production build helyben
 - Fájlnév: `rosint_{username}_{YYYYMMDD_HHmm}.csv` (helyi idő).
 - **Elválasztó:** alapból vessző. A magyar területi beállítású Excel dupla kattintásra pontosvesszőt vár,
   ezért a felületen átállítható `;`-re. (LibreOffice importáláskor rákérdez, ott mindkettő jó.)
+- **Egy elem = egy sor (Excel-barát)** (alapból be): a szövegben lévő sortörések szóközzé alakulnak.
+  Enélkül az Excel minden sortörést tartalmazó cellát automatikusan tördel, és a keskeny oszlopban
+  több tucat sor magasra nyújtja a sort. Ugyanez a mód a 32 000 karakternél hosszabb cellákat
+  `…[csonkolva]` jelöléssel levágja (az Excel cellánként legfeljebb 32 767 karaktert kezel). Ha az eredeti
+  bekezdéstagolás kell (pl. Pythonhoz/pandashoz), kapcsold ki: ekkor a sortörések szabályosan, idézőjelek
+  között maradnak.
 - **Excel-képletvédelem** (alapból be): a `=`, `+`, `-`, `@` karakterrel kezdődő szöveges cellák elé `'`
   kerül, hogy az Excel ne futtassa képletként. Ha nyers adat kell (pl. Pythonhoz), kapcsold ki.
 - `created_utc` és `retrieved_at` ISO 8601, UTC. Törölt tartalomnál a `body` értéke `[deleted]` vagy
@@ -237,6 +243,29 @@ mindkét értéket megemelheted (a `TIME_BUDGET_MS` maradjon a `maxDuration` ala
 - **Helyi utószűrés.** A dátumtartományt és a subredditet a válasz után is ellenőrzi, ha egy API
   figyelmen kívül hagyna egy paramétert.
 - **maxItems típusonként.** Így a posztok nem „eszik meg” a kommentek keretét; a felületen így is szerepel.
+
+## Verziókezelés
+
+A projekt git-repó; a kiadások címkét kapnak (`git tag` → `v1.0.0`, `v1.1.0`, …), a változások a
+`CHANGELOG.md`-ben vannak. Új kiadásnál:
+
+```bash
+# 1. változtatások után
+npm test && npm run build
+# 2. verzió emelése (package.json + commit + tag egyszerre)
+npm version minor -m "v%s: <rövid leírás>"   # vagy: patch / major
+# 3. bejegyzés a CHANGELOG.md-be (a commit előtt vagy után, külön commitban)
+```
+
+Feltöltés GitHubra (egyszeri beállítás):
+
+```bash
+git remote add origin https://github.com/<felhasznalo>/rosint-export.git
+git push -u origin main --tags
+```
+
+Vercelnél a repó importálása után minden `main`-re pusholt commit automatikusan deployolódik, a többi
+ág preview-t kap.
 
 ## Ismert korlátok
 

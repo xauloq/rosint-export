@@ -15,10 +15,11 @@ interface Props {
 export function ExportBar({ records, username, partial, running }: Props) {
   const [delimiter, setDelimiter] = useState<CsvDelimiter>(',');
   const [protectFormulas, setProtectFormulas] = useState(true);
+  const [excelFriendly, setExcelFriendly] = useState(true);
   const disabled = records.length === 0;
 
   const handleExport = () => {
-    const csv = toCsv(records, { delimiter, protectFormulas, bom: true });
+    const csv = toCsv(records, { delimiter, protectFormulas, excelFriendly, bom: true });
     downloadCsv(csv, buildCsvFilename(username));
   };
 
@@ -36,6 +37,13 @@ export function ExportBar({ records, username, partial, running }: Props) {
           <label className="flex items-center gap-2" title="Az =, +, -, @ karakterrel kezdődő cellák elé aposztróf kerül, hogy az Excel ne értelmezze képletként.">
             <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={protectFormulas} onChange={(e) => setProtectFormulas(e.target.checked)} />
             Excel-képletvédelem
+          </label>
+          <label
+            className="flex items-center gap-2"
+            title="A sortörések szóközzé alakulnak, így Excelben minden elem egyetlen, normál magasságú sor. A 32 000 karakternél hosszabb szövegek csonkolódnak (Excel-korlát). Kikapcsolva a szöveg változatlan marad."
+          >
+            <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={excelFriendly} onChange={(e) => setExcelFriendly(e.target.checked)} />
+            Egy elem = egy sor (Excel-barát)
           </label>
         </div>
         <button type="button" onClick={handleExport} disabled={disabled} className="btn bg-emerald-600 text-white hover:bg-emerald-500">
